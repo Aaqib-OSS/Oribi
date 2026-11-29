@@ -285,6 +285,36 @@ def test_non_additive_measures_render_their_restrictions(name):
 
 
 @pytest.mark.parametrize(
+    "name",
+    ["Lagging_Current_Power_Factor", "Leading Current Power Factor", "leadingCurrentPowerFactor"],
+)
+def test_power_factors_keep_descriptive_mean_without_totals(name):
+    context = inspect(pd.DataFrame({
+        name: [71.5, 84.3, 99.6, 93.2],
+        "Usage_kWh": [12.5, 17.3, 18.2, 21.4],
+        "Reactive_Energy_kVarh": [5.1, 4.8, 1.6, 3.5],
+    }))
+    column = context.get_column(name)
+    assert column.semantic.role == "measure"
+    ops = {rec.operation: rec for rec in column.recommendations}
+    assert ops["SUM"].disposition == "not_applicable"
+    assert ops["MEAN"].disposition == "caution"
+    assert "describes the observed interval" in ops["MEAN"].rationale
+    assert "combined power factor" in ops["MEAN"].rationale
+    assert all(name not in metric.columns for metric in context.metrics)
+
+    for energy in ("Usage_kWh", "Reactive_Energy_kVarh"):
+        energy_ops = {rec.operation: rec.disposition for rec in context.get_column(energy).recommendations}
+        assert energy_ops["SUM"] == "recommended"
+        assert any(metric.kind == "measure_total" and metric.columns == (energy,) for metric in context.metrics)
+
+    for rendered in (context.to_markdown(), context.to_context()):
+        assert "Inappropriate aggregations: SUM" in rendered
+        assert "descriptive interval mean" in rendered
+        assert "combined power factor" in rendered
+
+
+@pytest.mark.parametrize(
     "name", ["unit_price", "unit_cost", "unitPrice", "unitCost", "retail_unit_price_usd", "price_per_unit"]
 )
 def test_per_unit_measures_get_non_additive_guidance(name):
