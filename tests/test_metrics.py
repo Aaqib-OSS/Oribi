@@ -92,6 +92,82 @@ def test_order_items_grain_uses_distinct_order_count_for_average_order_value():
     assert rpu.columns == ("revenue", "quantity")
 
 
+_OLIST_ORDER_IDS = [
+    "order_01", "order_01", "order_02", "order_02", "order_03", "order_03",
+    "order_04", "order_04", "order_05", "order_05", "order_06", "order_06",
+]  # fmt: skip
+_OLIST_PRICES = [49.9, 49.9, 21.33, 21.33, 24.89, 24.89, 18.99, 18.99, 78.0, 78.0, 8.99, 44.9]
+_OLIST_FREIGHT = [13.37, 13.37, 15.1, 15.1, 17.63, 17.63, 7.78, 7.78, 8.9, 8.9, 32.57, 7.16]
+
+
+def _assert_no_generic_order_value(context):
+    names = {metric.name for metric in context.metrics}
+    labels = {metric.label for metric in context.metrics}
+    assert "average_order_value" not in names
+    assert "Average order value" not in labels
+    assert all(m["name"] != "average_order_value" for m in context.to_dict()["metrics"])
+    assert "average_order_value" not in context.to_context(max_chars=20000)
+
+
+@pytest.mark.parametrize("measure", ["freight_value", "shipping_amount", "postage_charge"])
+def test_freight_only_value_is_named_per_order_not_average_order_value(measure):
+    # Olist order items (CC BY-NC-SA 4.0); order IDs replaced by local labels.
+    frame = pd.DataFrame({"order_id": _OLIST_ORDER_IDS, measure: _OLIST_FREIGHT})
+    context = inspect(frame)
+
+    _assert_no_generic_order_value(context)
+    metric = _metric(context, f"{measure}_per_order")
+    assert metric.kind == "measure_per_entity"
+    assert metric.label == f"{measure.replace('_', ' ').capitalize()} per order"
+    assert metric.sql == f"SUM({measure}) / NULLIF(COUNT(DISTINCT order_id), 0)"
+    expected = frame.groupby("order_id")[measure].sum().mean()
+    assert _eval_sql(frame, metric.sql) == pytest.approx(expected)
+    assert round(expected, 2) == 27.55
+    assert f"{measure}_per_order" in context.to_context(max_chars=20000)
+
+
+def test_price_plus_freight_items_keep_component_specific_per_order_metrics():
+    frame = pd.DataFrame(
+        {
+            "order_id": _OLIST_ORDER_IDS,
+            "price": _OLIST_PRICES,
+            "freight_value": _OLIST_FREIGHT,
+        }
+    )
+    context = inspect(frame)
+
+    _assert_no_generic_order_value(context)
+    by_order = frame.groupby("order_id")[["price", "freight_value"]].sum().mean()
+    freight = _metric(context, "freight_value_per_order")
+    assert freight.label == "Freight value per order"
+    assert _eval_sql(frame, freight.sql) == pytest.approx(by_order["freight_value"])
+    price = _metric(context, "price_per_order")
+    assert _eval_sql(frame, price.sql) == pytest.approx(by_order["price"])
+    payload = {m["name"] for m in context.to_dict()["metrics"]}
+    assert {"freight_value_per_order", "price_per_order"} <= payload
+
+
+def test_explicit_order_revenue_keeps_average_order_value_beside_freight():
+    frame = pd.DataFrame(
+        {
+            "order_id": _OLIST_ORDER_IDS,
+            "freight_value": _OLIST_FREIGHT,
+            "order_revenue": [p + f for p, f in zip(_OLIST_PRICES, _OLIST_FREIGHT, strict=True)],
+        }
+    )
+    context = inspect(frame)
+
+    aov = _metric(context, "average_order_value")
+    assert aov.label == "Average order value"
+    assert aov.columns == ("order_revenue", "order_id")
+    assert aov.sql == "SUM(order_revenue) / NULLIF(COUNT(DISTINCT order_id), 0)"
+    expected = frame.groupby("order_id")["order_revenue"].sum().mean()
+    assert _eval_sql(frame, aov.sql) == pytest.approx(expected)
+    assert any(m["name"] == "average_order_value" for m in context.to_dict()["metrics"])
+    assert "average_order_value" in context.to_context(max_chars=20000)
+    assert _metric(context, "freight_value_per_order").label == "Freight value per order"
+
+
 def test_integer_measure_division_avoids_integer_truncation_in_sql():
     frame = pd.DataFrame(
         {

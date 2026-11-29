@@ -200,6 +200,10 @@ _NON_VALUE_MEASURE_TOKENS = {
     "items",
     "count",
     "price",
+    # Freight and shipping charges are order components, not generic order value.
+    "freight",
+    "shipping",
+    "postage",
 }
 _QUANTITY_TOKENS = {"qty", "quantity", "units", "items"}
 _REVENUE_TOKENS = ("revenue", "sales")
