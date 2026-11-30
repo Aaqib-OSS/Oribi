@@ -6,6 +6,8 @@ All notable changes to Oribi are recorded here.
 
 ### Fixed
 
+- Prefer an independently unique native timestamp over redundant timestamp composites when estimating grain, while retaining the composite candidates for diagnostics. (#260)
+
 - Withhold additive totals for power-factor columns and qualify simple averages as descriptive interval means. (#258)
 
 - Name freight, shipping, and postage averages per order after the component (for example `freight_value_per_order`) instead of the generic `average_order_value`; explicit order revenue still qualifies. (#257)
