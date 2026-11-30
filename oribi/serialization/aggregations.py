@@ -14,6 +14,8 @@ def aggregation_conditions(recommendations: Iterable[Recommendation], role: str)
         elif rec.operation == "MEAN" and role == "measure":
             if balance_snapshot:
                 conditions.append("check snapshot intervals and time weighting before averaging")
+            elif any(e.code == "name_power_factor_hint" for e in rec.evidence):
+                conditions.append("descriptive interval mean. Use an appropriate power basis for a combined power factor")
             elif rec.disposition == "caution":
                 conditions.append("check weighting and denominators before averaging")
             else:

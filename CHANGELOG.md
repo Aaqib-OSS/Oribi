@@ -6,6 +6,8 @@ All notable changes to Oribi are recorded here.
 
 ### Fixed
 
+- Withhold additive totals for power-factor columns and qualify simple averages as descriptive interval means. (#258)
+
 - Name freight, shipping, and postage averages per order after the component (for example `freight_value_per_order`) instead of the generic `average_order_value`; explicit order revenue still qualifies. (#257)
 
 - Withhold row-level measure ratios with no paired observations, preserve standalone totals, and distinguish skipped pair checks from measured zero overlap. (#240)

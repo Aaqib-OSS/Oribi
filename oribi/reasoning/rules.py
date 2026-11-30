@@ -34,14 +34,27 @@ def reason_column(name: str, logical_type: str, semantic: SemanticContext, stats
             warnings.append(Warning("non_unique_identifier", "medium", "Identifier-like column is not unique", f"{name} has {stats.distinct_count} distinct values across rows and may identify repeated entities.", semantic.evidence, "Row counts measure record occurrences rather than unique entities; when identifiers repeat across rows, counting rows overcounts entities.", "Use COUNT DISTINCT when counting unique entities, as row counts and entity counts represent different measurements."))
     elif semantic.role == "measure":
         words = column_name_words(name)
+        pairs = tuple(zip(words, words[1:], strict=False))
+        power_factor_hint = ("power", "factor") in pairs
         if (
-            "%" in name
+            power_factor_hint
+            or "%" in name
             or not _NON_ADDITIVE_TOKENS.isdisjoint(words)
-            or not _NON_ADDITIVE_TOKEN_PAIRS.isdisjoint(zip(words, words[1:], strict=False))
+            or not _NON_ADDITIVE_TOKEN_PAIRS.isdisjoint(pairs)
         ):
             evidence = (*semantic.evidence, Evidence("name_non_additive_hint", "The name suggests a rate, ratio, or other derived measure"))
+            mean_rationale = (
+                "Check weighting and denominators before combining derived values. "
+                "Recompute a combined rate or ratio from its underlying totals when available."
+            )
+            if power_factor_hint:
+                evidence += (Evidence("name_power_factor_hint", "Adjacent words in the name suggest an electrical power factor"),)
+                mean_rationale = (
+                    "A simple mean describes the observed interval power factors. "
+                    "Use an appropriate power basis to compute a combined power factor."
+                )
             recommendations.append(Recommendation("SUM", "not_applicable", "Summing rates, ratios, or pre-aggregated measures across observations generally does not produce a meaningful total.", evidence))
-            recommendations.append(Recommendation("MEAN", "caution", "Check weighting and denominators before combining derived values. Recompute a combined rate or ratio from its underlying totals when available.", evidence))
+            recommendations.append(Recommendation("MEAN", "caution", mean_rationale, evidence))
         elif words and words[-1] in {"balance", "balances"}:
             evidence = (*semantic.evidence, Evidence("name_balance_snapshot_hint", "The name suggests a balance snapshot rather than an additive flow"))
             recommendations.append(Recommendation("SUM", "caution", "Balance snapshots should not be summed across time. Summing across entities can be valid at a common as-of time after checking the entity grain.", evidence))
