@@ -203,6 +203,36 @@ def _float_sample_deviation(sample: pd.Series) -> float:
         return math.inf
 
 
+def _float_sample_skewness(sample: pd.Series) -> float | None:
+    """Preserve sample skewness for finite float64 values across shifts and scales."""
+    minimum = float(cast(Any, sample.min()))
+    maximum = float(cast(Any, sample.max()))
+    peak = max(abs(minimum), abs(maximum))
+    if peak == 0.0 or maximum == minimum:
+        return None
+
+    # Always rescale by exact powers of two and translate before calling
+    # pandas .skew() so small intermediate moments cannot round to 0.0, extreme
+    # values cannot overflow/underflow, and large offsets retain precision.
+    _, exponent = math.frexp(peak)
+    scaled = sample.map(lambda value: math.ldexp(float(cast(Any, value)), -exponent))
+    origin = float(cast(Any, scaled.min()))
+    centered = scaled - origin
+    spread_peak = float(cast(Any, centered.max()))
+    if spread_peak == 0.0:
+        return None
+    _, spread_exponent = math.frexp(spread_peak)
+    normalized = centered.map(lambda value: math.ldexp(float(cast(Any, value)), -spread_exponent))
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", category=RuntimeWarning, message="(overflow|invalid value) encountered"
+        )
+        rescaled = normalized.skew()
+    if pd.isna(rescaled) or not math.isfinite(float(cast(Any, rescaled))):
+        return None
+    return float(cast(Any, rescaled))
+
+
 def profile_column(
     obs: ColumnObservation, row_count: int, top_k: int, include_quantiles: bool,
 ) -> tuple[StatisticsContext, bool]:
@@ -311,13 +341,16 @@ def profile_column(
                         if len(sample) else {}
                     )
             if len(sample) >= 3 and sample.nunique() > 1:
-                # Cubed deviations may still be unrepresentable. Keep the
-                # existing skewness result without warning about its intermediates.
-                with warnings.catch_warnings():
-                    warnings.filterwarnings(
-                        "ignore", category=RuntimeWarning, message="(overflow|invalid value) encountered"
-                    )
-                    values["skewness"] = finite_or_none(dispersion_sample.skew())
+                if pd.api.types.is_float_dtype(sample.dtype):
+                    values["skewness"] = _float_sample_skewness(sample)
+                else:
+                    # Cubed deviations may still be unrepresentable. Keep the
+                    # existing skewness result without warning about its intermediates.
+                    with warnings.catch_warnings():
+                        warnings.filterwarnings(
+                            "ignore", category=RuntimeWarning, message="(overflow|invalid value) encountered"
+                        )
+                        values["skewness"] = finite_or_none(dispersion_sample.skew())
     elif obs.logical_type == "temporal" and len(non_null):
         values["minimum"] = non_null.min()
         values["maximum"] = non_null.max()
