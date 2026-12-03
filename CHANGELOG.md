@@ -44,6 +44,8 @@ All notable changes to Oribi are recorded here.
 - Preserve one-dimensional numeric NumPy arrays as lists in opt-in structured samples, including empty and single-element vectors. (#235)
 - Keep the missing-parent caveat and filtered numerator out of entity-ratio metrics when only child IDs are missing. (#227)
 - Exclude missing labels from distinct counts in one-level MultiIndexes, matching ordinary indexes while preserving pandas duplicate counts. (#224)
+
+- Infer logical types, roles and grouping guidance for sparse object columns the same way as dense ones, including missing values and object-backed booleans. (#223)
 - Serialize NumPy datetime samples as ISO timestamps, preserving nanosecond precision in opt-in dictionary and JSON exports.
 - Serialize NumPy timedelta samples as ISO 8601 durations, preserving nanosecond precision in opt-in dictionary and JSON exports.
 
