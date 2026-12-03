@@ -139,7 +139,7 @@ def inspect(df: pd.DataFrame, *, options: ProfileOptions | None = None) -> Datas
         name: profile_column(obs, nrows, options.top_k, options.include_quantiles and not exact_row_limit_exceeded)
         for name, obs in observations.items()
     }
-    stats = {name: statistics for name, (statistics, _) in profiles.items()}
+    stats = {name: statistics for name, (statistics, _, _) in profiles.items()}
     metadata = df.attrs.get("oribi_summary_statistics", {})
     if not isinstance(metadata, Mapping):
         metadata = {}
@@ -160,7 +160,7 @@ def inspect(df: pd.DataFrame, *, options: ProfileOptions | None = None) -> Datas
             date_evidence=observations[name].date_evidence,
             declared_statistic=summary_specs.get(name, {}).get("statistic"),
         )
-        for name, (statistics, has_fractional_values) in profiles.items()
+        for name, (statistics, has_fractional_values, _) in profiles.items()
     }
     # Unparsed dates can represent the same instant in different forms, and
     # native Period columns represent calendar intervals rather than entity keys.
@@ -219,6 +219,7 @@ def inspect(df: pd.DataFrame, *, options: ProfileOptions | None = None) -> Datas
             summary_guidance=summary_recommendations(
                 semantics[name], summary_specs.get(name, {}), obs, observations,
             ),
+            non_finite_count=profiles[name][2],
         )
         if obs.logical_type == "temporal":
             warnings += temporal_gap_warnings(

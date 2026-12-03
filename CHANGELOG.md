@@ -20,6 +20,8 @@ All notable changes to Oribi are recorded here.
 
 - Keep repeated Arrow-backed decimal amounts eligible for measure inference and total recommendations, matching object-backed Decimal amounts. (#276)
 
+- Warn on likely measures containing infinite values, and caveat their inferred metrics, because finite summaries exclude values that SQL aggregates may still include. (#278)
+
 - Preserve temporal roles for Python date objects under ID-like column names without changing object storage or creating entity keys. (#273)
 
 - Preserve numeric matrix samples as nested lists in opt-in dictionary and JSON exports, including single-element matrices and non-finite values normalized to null. (#274)
