@@ -38,6 +38,8 @@ All notable changes to Oribi are recorded here.
 
 - Name freight, shipping, and postage averages per order after the component (for example `freight_value_per_order`) instead of the generic `average_order_value`; explicit order revenue still qualifies. (#257)
 
+- Name refund-only per-order metrics after their refund component while preserving refund totals and revenue-based average order value. (#277)
+
 - Withhold row-level measure ratios with no paired observations, preserve standalone totals, and distinguish skipped pair checks from measured zero overlap. (#240)
 
 - Preserve finite sample standard deviation when squaring extreme floating-point deviations overflows or underflows. (#221)
