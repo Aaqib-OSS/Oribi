@@ -26,6 +26,8 @@ All notable changes to Oribi are recorded here.
 
 - Preserve numeric matrix samples as nested lists in opt-in dictionary and JSON exports, including single-element matrices and non-finite values normalized to null. (#274)
 
+- Detach numeric NumPy samples, including arrays nested in built-in containers, so later input mutations cannot change an existing profile's values or exports. (#275)
+
 - Withhold temporal-gap warnings when repeated event timestamps dominate cadence evidence, while keeping shared-gap detection for aligned panels. (#261)
 
 - Prefer an independently unique native timestamp over redundant timestamp composites when estimating grain, while retaining the composite candidates for diagnostics. (#260)
