@@ -17,6 +17,7 @@ from .profiling.columns import profile_column
 from .profiling.measure_pairs import declared_measure_relationships
 from .profiling.observations import AnalysisSession, ColumnObservation
 from .profiling.relationships import (
+    count_shared_measure_entities,
     detect_metric_grain_facts,
     detect_relationships,
     infer_column_relationships,
@@ -386,6 +387,10 @@ def inspect(df: pd.DataFrame, *, options: ProfileOptions | None = None) -> Datas
         entities_without_measure=grain_facts.entities_without_measure,
         verified_int64_sums=frozenset(name for name, obs in observations.items() if obs.int64_sum_verified),
         has_unsupported_repeating_id=has_unsupported_repeating_id,
+        count_shared_entities=(
+            None if exact_row_limit_exceeded
+            else lambda entity, numerator, denominator: count_shared_measure_entities(df, entity, numerator, denominator)
+        ),
     )
     entities_by_measure: dict[str, list[str]] = defaultdict(list)
     for entity, measure in sorted(grain_facts.entity_constant_measures):
