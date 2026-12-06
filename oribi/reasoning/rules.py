@@ -86,6 +86,7 @@ def reason_column(
     name: str, logical_type: str, semantic: SemanticContext, stats: StatisticsContext, row_count: int,
     *, summary_guidance: tuple[Recommendation, ...] = (), non_finite_count: int = 0,
     declared_additivity: object = None,
+    running_total_grain: tuple[str, str | None] | None = None,
 ) -> tuple[tuple[Recommendation, ...], tuple[Warning, ...]]:
     """Build guidance with name-based qualifications for derived measures and balance snapshots."""
     recommendations: list[Recommendation] = []
@@ -149,6 +150,27 @@ def reason_column(
             evidence = (*semantic.evidence, Evidence("name_balance_snapshot_hint", "The name suggests a balance snapshot rather than an additive flow"))
             recommendations.append(Recommendation("SUM", "caution", "Balance snapshots should not be summed across time. Summing across entities can be valid at a common as-of time after checking the entity grain.", evidence))
             recommendations.append(Recommendation("MEAN", "caution", "For an average balance over time, check snapshot intervals and use time weighting when intervals are unequal.", evidence))
+        elif running_total_grain is not None and not has_additivity_restriction(declared_additivity):
+            time, entity = running_total_grain
+            details = {"time_column": time}
+            entity_scope = f" within each {entity}" if entity is not None else ""
+            if entity is not None:
+                details["entity_column"] = entity
+            evidence = (*semantic.evidence, Evidence(
+                "observed_running_total",
+                f"The name suggests a running total and the values never decrease in {time} order{entity_scope}.",
+                details,
+            ))
+            recommendations.append(Recommendation(
+                "SUM", "caution",
+                f"Successive values{entity_scope} may already include "
+                "earlier activity. Confirm the running total before summing.",
+                evidence,
+            ))
+            recommendations.append(Recommendation(
+                "MEAN", "caution",
+                "For a running total, check intervals and resets before computing changes.", evidence,
+            ))
         else:
             has_domain_guidance = False
             recommendations.append(Recommendation("SUM", "recommended", "SUM is a reasonable starting point for additive quantities to measure total volume across observations.", semantic.evidence))
