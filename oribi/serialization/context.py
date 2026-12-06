@@ -326,6 +326,7 @@ def _metric_lines(context: Any) -> list[_ContextLine]:
             or "contains non-finite values excluded from finite summaries" in c
             or "pre-sum float64 promotion" in c
             or c.startswith("Paired observation coverage for ")
+            or "may exceed a signed 64-bit integer accumulator during SUM" in c
         )]
         for caveat in required_caveats:
             line += f" · Caveat: {caveat}"
